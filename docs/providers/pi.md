@@ -23,9 +23,9 @@ pi-acp --help
 
 Then run Pi once in a terminal and configure the model provider/API key you want Pi to use.
 
-For GPT-5.5 parity with the Hermes setup, Pi needs its own ChatGPT Plus/Pro Codex login. Start
-Pi, run `/login`, choose the ChatGPT Plus/Pro Codex provider, and complete the browser sign-in.
-Pi stores this under `~/.pi/agent/auth.json`; T3 Code does not reuse Hermes credentials.
+For GPT-5.5, Pi needs its own ChatGPT Plus/Pro Codex login. Start Pi, run `/login`, choose the
+ChatGPT Plus/Pro Codex provider, and complete the browser sign-in. Pi stores this under
+`~/.pi/agent/auth.json`.
 
 After login, Pi should have these defaults in `~/.pi/agent/settings.json`:
 

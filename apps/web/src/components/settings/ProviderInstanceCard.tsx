@@ -115,7 +115,6 @@ function readConfigString(config: unknown, key: string): string | null {
 
 export function buildProviderSetupChecklist(input: {
   readonly displayName: string;
-  readonly isHermesDriver: boolean;
   readonly isPiDriver: boolean;
   readonly enabled: boolean;
   readonly liveProvider: ServerProvider | undefined;
@@ -126,7 +125,7 @@ export function buildProviderSetupChecklist(input: {
   const providerName = input.displayName;
   const installed = input.liveProvider?.installed === true;
   const authStatus = input.liveProvider?.auth.status ?? "unknown";
-  const isCliManagedAuth = input.isHermesDriver || input.isPiDriver;
+  const isCliManagedAuth = input.isPiDriver;
 
   return [
     {
@@ -140,8 +139,8 @@ export function buildProviderSetupChecklist(input: {
       label: input.isPiDriver ? "Adapter detected" : "CLI detected",
       state: installed ? "complete" : "action",
       detail: installed
-        ? `${input.configuredBinaryPath ?? (input.isPiDriver ? "pi-acp" : "hermes")} is reachable.`
-        : `Set an absolute ${input.isPiDriver ? "pi-acp adapter" : "Hermes"} path or install the CLI.`,
+        ? `${input.configuredBinaryPath ?? (input.isPiDriver ? "pi-acp" : providerName)} is reachable.`
+        : `Set an absolute ${input.isPiDriver ? "pi-acp adapter" : providerName} path or install the CLI.`,
     },
     ...(input.isPiDriver
       ? [
@@ -607,7 +606,6 @@ export function ProviderInstanceCard({
     versionAdvisory?.updateCommand ?? liveProvider?.versionAdvisory?.updateCommand ?? null;
   const canRunUpdate = liveProvider?.versionAdvisory?.canUpdate === true && updateCommand !== null;
   const suggestedBinaryPath = liveProvider?.suggestedBinaryPath?.trim();
-  const isHermesDriver = String(instance.driver) === "hermes";
   const isPiDriver = String(instance.driver) === "pi";
   const configuredBinaryPath = readConfigString(instance.config, "binaryPath");
   const configuredPiBinaryPath = readConfigString(instance.config, "piBinaryPath");
@@ -825,24 +823,22 @@ export function ProviderInstanceCard({
     ["Status", summary.headline],
     ["Auth", liveProvider?.auth.status ?? "unknown"],
     ["Version", versionLabel ?? "unknown"],
-    ["Binary", configuredBinaryPath ?? (isHermesDriver ? "hermes" : isPiDriver ? "pi-acp" : null)],
+    ["Binary", configuredBinaryPath ?? (isPiDriver ? "pi-acp" : null)],
     ...(isPiDriver ? [["Pi binary", configuredPiBinaryPath ?? "pi"]] : []),
     ...(suggestedBinaryPath ? [["Detected path", suggestedBinaryPath]] : []),
   ].filter((row): row is [string, string] => typeof row[1] === "string" && row[1].length > 0);
 
-  const setupChecklist =
-    isHermesDriver || isPiDriver
-      ? buildProviderSetupChecklist({
-          displayName,
-          isHermesDriver,
-          isPiDriver,
-          enabled,
-          liveProvider,
-          configuredBinaryPath,
-          configuredPiBinaryPath,
-          modelCount: modelsForDisplay.length,
-        })
-      : [];
+  const setupChecklist = isPiDriver
+    ? buildProviderSetupChecklist({
+        displayName,
+        isPiDriver,
+        enabled,
+        liveProvider,
+        configuredBinaryPath,
+        configuredPiBinaryPath,
+        modelCount: modelsForDisplay.length,
+      })
+    : [];
 
   const diagnosticsText =
     diagnosticsRows.length > 0
@@ -892,7 +888,7 @@ export function ProviderInstanceCard({
     ) : null;
 
   const diagnosticsNode =
-    (isHermesDriver || isPiDriver) && diagnosticsRows.length > 0 ? (
+    isPiDriver && diagnosticsRows.length > 0 ? (
       <div className="border-t border-border/60 px-4 py-3 sm:px-5">
         <div className="grid gap-3">
           <div className="grid gap-1">
@@ -935,67 +931,6 @@ export function ProviderInstanceCard({
         </div>
       </div>
     ) : null;
-
-  const hermesSetupNode = isHermesDriver ? (
-    <div className="border-t border-border/60 px-4 py-3 sm:px-5">
-      <div className="grid gap-3">
-        <div className="grid gap-1">
-          <span className="text-xs font-medium text-foreground">Hermes setup</span>
-          <p className="text-xs leading-snug text-muted-foreground">
-            T3 Code starts Hermes through ACP. Configure Hermes once, then verify the ACP command
-            before sending a turn.
-          </p>
-        </div>
-        {suggestedBinaryPath ? (
-          <div className="grid gap-2 rounded-md border border-border/70 bg-muted/20 p-2">
-            <span className="text-xs text-muted-foreground">
-              Detected Hermes at <code className="text-foreground">{suggestedBinaryPath}</code>
-            </span>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              className="w-fit"
-              onClick={() => applySuggestedBinaryPath(suggestedBinaryPath)}
-              aria-label="Use detected Hermes path"
-            >
-              Use detected path
-            </Button>
-          </div>
-        ) : null}
-        <div className="grid gap-2">
-          <ProviderSetupCommandRow
-            command="hermes model"
-            label="Hermes setup command"
-            onCopy={(command, label) =>
-              copyToClipboard(command, {
-                successTitle: `${label} copied`,
-                errorTitle: `Could not copy ${label}`,
-              })
-            }
-          />
-          <ProviderSetupCommandRow
-            command="hermes acp"
-            label="Hermes ACP verification command"
-            onCopy={(command, label) =>
-              copyToClipboard(command, {
-                successTitle: `${label} copied`,
-                errorTitle: `Could not copy ${label}`,
-              })
-            }
-          />
-        </div>
-        <a
-          href="https://github.com/joeynyc/t3code/blob/hermes-agent-provider/docs/providers/hermes.md"
-          target="_blank"
-          rel="noreferrer"
-          className="w-fit text-xs font-medium text-primary hover:underline"
-        >
-          Hermes setup docs
-        </a>
-      </div>
-    </div>
-  ) : null;
 
   const piSetupNode = isPiDriver ? (
     <div className="border-t border-border/60 px-4 py-3 sm:px-5">
@@ -1067,7 +1002,7 @@ export function ProviderInstanceCard({
           />
         </div>
         <a
-          href="https://github.com/joeynyc/t3code/blob/hermes-agent-provider/docs/providers/pi.md"
+          href="https://github.com/pingdotgg/t3code/blob/main/docs/providers/pi.md"
           target="_blank"
           rel="noreferrer"
           className="w-fit text-xs font-medium text-primary hover:underline"
@@ -1310,7 +1245,6 @@ export function ProviderInstanceCard({
               />
             </div>
 
-            {hermesSetupNode}
             {piSetupNode}
             {setupChecklistNode}
             {diagnosticsNode}

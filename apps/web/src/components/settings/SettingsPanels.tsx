@@ -59,9 +59,7 @@ import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 import {
   canOneClickUpdateProviderCandidate,
   collectProviderUpdateCandidates,
-  hasOneClickUpdateProviderCandidate,
   isProviderUpdateActive,
-  type ProviderUpdateCandidate,
 } from "../ProviderUpdateLaunchNotification.logic";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
 import { DRIVER_OPTIONS, getDriverOption } from "./providerDriverMeta";

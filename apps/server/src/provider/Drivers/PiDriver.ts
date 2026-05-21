@@ -139,7 +139,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv> = {
         checkProvider,
         // Keep version-advisory enrichment off the initial provider snapshot
         // so Pi never blocks server startup or settings rendering.
-        enrichSnapshot: ({ settings, snapshot: currentSnapshot, publishSnapshot }) =>
+        enrichSnapshot: ({ snapshot: currentSnapshot, publishSnapshot }) =>
           enrichPiSnapshot({
             snapshot: currentSnapshot,
             maintenanceCapabilities,

@@ -1,5 +1,5 @@
 /**
- * PiAdapterLive — Pi CLI (`pi acp`) via ACP.
+ * PiAdapterLive — Pi Agent through the `pi-acp` ACP adapter.
  *
  * @module PiAdapterLive
  */

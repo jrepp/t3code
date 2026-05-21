@@ -2,7 +2,6 @@ import {
   ClaudeSettings,
   CodexSettings,
   CursorSettings,
-  HermesSettings,
   OpenCodeSettings,
   PiSettings,
   ProviderDriverKind,
@@ -60,13 +59,6 @@ export const PROVIDER_CLIENT_DEFINITIONS: readonly ProviderClientDefinition[] = 
     label: "OpenCode",
     icon: OpenCodeIcon,
     settingsSchema: OpenCodeSettings,
-  },
-  {
-    value: ProviderDriverKind.make("hermes"),
-    label: "Hermes",
-    icon: OpenCodeIcon,
-    badgeLabel: "Early Access",
-    settingsSchema: HermesSettings,
   },
   {
     value: ProviderDriverKind.make("pi"),

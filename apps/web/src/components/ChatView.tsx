@@ -1262,7 +1262,6 @@ export default function ChatView(props: ChatViewProps) {
     selectedProviderByThreadId ?? threadProvider ?? ProviderDriverKind.make("codex"),
   );
   const selectedProvider: ProviderDriverKind = lockedProvider ?? unlockedSelectedProvider;
-  const isHermesSelected = String(selectedProvider) === "hermes";
   const isPiSelected = String(selectedProvider) === "pi";
   const phase = derivePhase(activeThread?.session ?? null);
   const threadActivities = activeThread?.activities ?? EMPTY_ACTIVITIES;
@@ -3556,12 +3555,9 @@ export default function ChatView(props: ChatViewProps) {
           <div
             className={cn(
               "relative flex min-h-0 flex-1 flex-col transition-colors duration-300",
-              isHermesSelected && "chat-surface-hermes",
               isPiSelected && "chat-surface-pi",
             )}
-            data-chat-provider-surface={
-              isHermesSelected ? "hermes" : isPiSelected ? "pi" : "default"
-            }
+            data-chat-provider-surface={isPiSelected ? "pi" : "default"}
           >
             {/* Messages — LegendList handles virtualization and scrolling internally */}
             <MessagesTimeline

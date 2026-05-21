@@ -83,68 +83,41 @@ export interface PiBinaryResolution {
   readonly suggestedBinaryPath: string | null;
 }
 
-function stripQuotes(value: string): string {
-  const trimmed = value.trim();
-  if (
-    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-    (trimmed.startsWith("'") && trimmed.endsWith("'"))
-  ) {
-    return trimmed.slice(1, -1).trim();
-  }
-  return trimmed;
+export function parsePiConfigModelDefaults(raw: string): PiConfigModelDefaults {
+  const settings = parseJsonRecord(raw);
+  const defaultProvider = settings ? readJsonString(settings, "defaultProvider") : null;
+  const defaultModel = settings ? readJsonString(settings, "defaultModel") : null;
+  return {
+    defaultModel,
+    defaultProvider,
+    malformed: settings === null && raw.trim().length > 0,
+  };
 }
 
-export function parsePiConfigModelDefaults(raw: string): PiConfigModelDefaults {
-  const jsonDefaultProvider = extractJsonStringField(raw, "defaultProvider");
-  const jsonDefaultModel = extractJsonStringField(raw, "defaultModel");
-  if (jsonDefaultModel?.trim()) {
-    return {
-      defaultModel: jsonDefaultModel.trim(),
-      defaultProvider: jsonDefaultProvider?.trim() || null,
-      malformed: false,
-    };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseJsonRecord(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
+}
 
-  const lines = raw.replace(/\r\n?/g, "\n").split("\n");
-  let inModelBlock = false;
-  let modelIndent = 0;
-  let sawModelBlock = false;
+function readJsonString(record: Record<string, unknown>, field: string): string | null {
+  const value = record[field];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
 
-  for (const line of lines) {
-    const withoutComment = line.replace(/\s+#.*$/, "");
-    if (withoutComment.trim().length === 0) continue;
-
-    const indent = withoutComment.length - withoutComment.trimStart().length;
-    const trimmed = withoutComment.trim();
-    const topLevelModelMatch = /^model\s*:\s*$/.exec(trimmed);
-    if (topLevelModelMatch && indent === 0) {
-      inModelBlock = true;
-      sawModelBlock = true;
-      modelIndent = indent;
-      continue;
-    }
-
-    if (inModelBlock && indent <= modelIndent) {
-      inModelBlock = false;
-    }
-
-    if (!inModelBlock) continue;
-    const defaultMatch = /^default\s*:\s*(.+?)\s*$/.exec(trimmed);
-    if (!defaultMatch?.[1]) continue;
-
-    const value = stripQuotes(defaultMatch[1]);
-    return {
-      defaultModel: value.length > 0 ? value : null,
-      defaultProvider: jsonDefaultProvider?.trim() || null,
-      malformed: false,
-    };
-  }
-
-  return {
-    defaultModel: null,
-    defaultProvider: jsonDefaultProvider?.trim() || null,
-    malformed: sawModelBlock,
-  };
+function readJsonNumber(record: Record<string, unknown>, field: string): number | null {
+  const value = record[field];
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string" || value.trim().length === 0) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function formatPiModelName(slug: string): string {
@@ -189,35 +162,6 @@ function readPiConfigModelDefaults(
   });
 }
 
-function extractJsonStringField(raw: string, field: string): string | null {
-  const match = new RegExp(`"${field}"\\s*:\\s*"([^"]*)"`).exec(raw);
-  return match?.[1] ?? null;
-}
-
-function extractProviderObject(raw: string, provider: string): string | null {
-  const keyIndex = raw.indexOf(`"${provider}"`);
-  if (keyIndex < 0) return null;
-  const objectStart = raw.indexOf("{", keyIndex);
-  if (objectStart < 0) return null;
-  let depth = 0;
-  for (let index = objectStart; index < raw.length; index++) {
-    const char = raw[index];
-    if (char === "{") depth++;
-    if (char === "}") {
-      depth--;
-      if (depth === 0) return raw.slice(objectStart, index + 1);
-    }
-  }
-  return null;
-}
-
-function extractJsonNumberField(raw: string, field: string): number | null {
-  const match = new RegExp(`"${field}"\\s*:\\s*(\\d+)`).exec(raw);
-  if (!match?.[1]) return null;
-  const value = Number(match[1]);
-  return Number.isFinite(value) ? value : null;
-}
-
 function readOptionalFile(
   path: string,
 ): Effect.Effect<string | null, never, FileSystem.FileSystem> {
@@ -237,21 +181,20 @@ function readPiAuthState(
       ? configuredHome
       : path.join(environment.HOME || NodeOS.homedir(), ".pi", "agent");
     const settings = yield* readOptionalFile(path.join(home, "settings.json"));
-    const defaultProvider = settings
-      ? (extractJsonStringField(settings, "defaultProvider") ?? "")
-      : "";
-    const provider = defaultProvider.length > 0 ? defaultProvider : null;
+    const settingsJson = settings ? parseJsonRecord(settings) : null;
+    const provider = settingsJson ? readJsonString(settingsJson, "defaultProvider") : null;
     const auth = yield* readOptionalFile(path.join(home, "auth.json"));
     if (!provider || !auth) {
       return { status: "unknown", provider, expiresAt: null };
     }
 
-    const providerAuth = extractProviderObject(auth, provider);
-    if (!providerAuth) {
+    const authJson = parseJsonRecord(auth);
+    const providerAuth = authJson?.[provider];
+    if (!isRecord(providerAuth)) {
       return { status: "missing", provider, expiresAt: null };
     }
 
-    const expires = extractJsonNumberField(providerAuth, "expires");
+    const expires = readJsonNumber(providerAuth, "expires");
     if (expires === null) {
       return { status: "unknown", provider, expiresAt: null };
     }
@@ -477,7 +420,11 @@ interface PiAboutResult {
 }
 
 function stripAnsi(text: string): string {
-  return text.replace(/\x1b\[[0-9;]*[A-Za-z]|\x1b\].*?\x07/g, "");
+  const escape = String.fromCharCode(0x1b);
+  const bell = String.fromCharCode(0x07);
+  return text
+    .replaceAll(new RegExp(`${escape}\\[[0-9;]*[A-Za-z]`, "g"), "")
+    .replaceAll(new RegExp(`${escape}\\].*?${bell}`, "g"), "");
 }
 
 function extractVersion(raw: string): string | null {

@@ -188,12 +188,9 @@ describe("checkPiProviderStatus", () => {
         yield* fs.makeDirectory(piDir, { recursive: true });
         yield* fs.writeFileString(
           path.join(piDir, "settings.json"),
-          [
-            "{",
-            '  "defaultProvider": "openai-codex",',
-            '  "defaultModel": "gpt-5.5"',
-            "}",
-          ].join("\n"),
+          ["{", '  "defaultProvider": "openai-codex",', '  "defaultModel": "gpt-5.5"', "}"].join(
+            "\n",
+          ),
         );
         yield* fs.writeFileString(path.join(piDir, "auth.json"), "{}");
         const layer = Layer.merge(

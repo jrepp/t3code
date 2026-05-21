@@ -43,43 +43,9 @@ describe("deriveProviderModelsForDisplay", () => {
 });
 
 describe("buildProviderSetupChecklist", () => {
-  it("treats installed Hermes with CLI-managed auth as ready for a test message", () => {
-    const checklist = buildProviderSetupChecklist({
-      displayName: "Hermes",
-      isHermesDriver: true,
-      isPiDriver: false,
-      enabled: true,
-      configuredBinaryPath: "hermes",
-      configuredPiBinaryPath: null,
-      modelCount: 1,
-      liveProvider: {
-        driver: ProviderDriverKind.make("hermes"),
-        instanceId: ProviderInstanceId.make("hermes"),
-        displayName: "Hermes",
-        enabled: true,
-        installed: true,
-        version: "0.11.0",
-        status: "ready",
-        auth: { status: "unknown" },
-        checkedAt: new Date().toISOString(),
-        models: [],
-        slashCommands: [],
-        skills: [],
-      },
-    });
-
-    expect(checklist.map((item) => [item.label, item.state])).toEqual([
-      ["Enabled", "complete"],
-      ["CLI detected", "complete"],
-      ["Authentication", "complete"],
-      ["Model visible", "complete"],
-    ]);
-  });
-
   it("points Pi users at login and model setup when auth and models are missing", () => {
     const checklist = buildProviderSetupChecklist({
       displayName: "Pi",
-      isHermesDriver: false,
       isPiDriver: true,
       enabled: true,
       configuredBinaryPath: "pi-acp",
